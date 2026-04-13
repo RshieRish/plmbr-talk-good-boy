@@ -3,7 +3,7 @@
 ## Project Facts
 
 - Workspace: `/Users/rishabnandi/inkbox_hackathon`.
-- The repository currently has no `.git` directory.
+- The repository is now a git repo on local `main`, with `origin` pointing at `https://github.com/RshieRish/plmbr-talk-good-boy.git`.
 - `AGENTS.md` exists but was empty at first read.
 - Specs `2026-04-13-00-system-design.md`, `2026-04-13-01-frontend-prd.md`, and `2026-04-13-04-master-build-instruction.md` exist but were empty at first read.
 - Canonical requirements are in `docs/superpowers/specs/2026-04-13-02-backend-prd.md` and `docs/superpowers/specs/2026-04-13-03-ops-and-policies.md`.
@@ -90,3 +90,14 @@
 - `.gitignore` now excludes `.env`, `.venv`, local DB files, test output, dependency folders, and caches before GitHub publishing.
 - Latest verification before publish: `.venv/bin/python -m pytest -q` passes 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passes; `/health` returns OK; `/internal/inkbox/status` returns 2 identities, 2 mailboxes, and 2 phone numbers; a tracked-file secret scan found no PLMBR DB URL or provider credential values.
 - GitHub publishing was initialized on local `main` and pushed to `https://github.com/RshieRish/plmbr-talk-good-boy.git`.
+
+## Local Demo Verification
+
+- The local demo server remains the detached `screen` session `inkbox_operator` at `http://127.0.0.1:8000`.
+- Fresh local server checks passed for `/health`, read APIs, settings, and `/internal/inkbox/status`.
+- Current local UI data shown in the browser: 37 contacts, 37 threads, 0 founder asks, and 100 rendered log rows from the capped log API.
+- Inkbox status check returned `status=ok`, 2 identities, 2 mailboxes, and 2 phone numbers.
+- A safe browser-click E2E check of the PLMBR Provider Replica button returned HTTP 200, imported 32 PLMBR outreach rows, and rendered `ok / 32 imported / 8 claimed / 24 unclaimed` in the PLMBR panel.
+- Safe live-action guard checks blocked a test email without a real recipient and a test call without a phone number, so the verification pass did not send a new real email or place a new real call.
+- Fixed operator-console mobile overflow by wrapping long row/log text and allowing headings/titles to wrap.
+- Latest verification after the CSS fix: `pytest -q` passed 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 1 test; desktop and mobile browser checks rendered 7 panels, no console errors, and no horizontal overflow; recent Uvicorn logs showed no 4xx/5xx/error/traceback lines.

@@ -96,3 +96,13 @@
 - Added `.gitignore` so `.env`, `.venv`, local DB files, test output, and dependency/cache folders are not pushed.
 - Final verification after PLMBR/UI changes: `.venv/bin/python -m pytest -q` passed 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 1 test; `/health` returned OK; `/internal/inkbox/status` returned 2 identities, 2 mailboxes, and 2 phone numbers; tracked-file secret scan found no PLMBR DB URL or provider credential values.
 - Initialized git on `main`, committed the application, and pushed to `https://github.com/RshieRish/plmbr-talk-good-boy.git`.
+
+## Local Demo Verification Milestone
+
+- Kept the local detached `screen` server `inkbox_operator` running at `http://127.0.0.1:8000`.
+- Verified `/health`, `/api/contacts`, `/api/threads`, `/api/pending-questions`, `/api/action-logs`, `/api/settings`, and `/internal/inkbox/status` against the live local server.
+- Verified Inkbox provider state still reports 2 identities, 2 mailboxes, and 2 phone numbers.
+- Ran the PLMBR Provider Replica flow through the operator console UI. Browser click returned HTTP 200 from `/internal/plmbr/replicate-provider-outreach` with 32 imported rows, 8 claimed, and 24 unclaimed, then rendered `ok` in the PLMBR panel.
+- Ran safe blocked live-action guards: test email without a real recipient returned blocked, and test call without a phone number returned blocked.
+- Found and fixed mobile horizontal overflow in the operator console by wrapping long row/log strings and allowing panel headings/row titles to wrap.
+- Final verification after the UI fix: `pytest -q` passed 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 1 test; desktop and mobile browser checks rendered 7 panels with no console errors and no horizontal overflow; recent Uvicorn logs had no 4xx/5xx/error/traceback lines.

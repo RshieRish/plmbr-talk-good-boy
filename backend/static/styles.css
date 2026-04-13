@@ -23,6 +23,7 @@ body {
     var(--paper);
   background-size: 36px 36px;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
+  overflow-x: hidden;
 }
 
 button,
@@ -175,6 +176,7 @@ h2 {
 .panel {
   min-height: 250px;
   padding: 18px;
+  min-width: 0;
 }
 
 .panel.wide {
@@ -185,6 +187,7 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
@@ -203,11 +206,14 @@ h2 {
   border-radius: 6px;
   padding: 12px;
   background: #fbfcfa;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .row-title {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   font-weight: 800;
 }
@@ -244,6 +250,12 @@ h2 {
 .log-list {
   max-height: 420px;
   overflow: auto;
+}
+
+code {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 form {

@@ -1,5 +1,13 @@
 from fastapi.testclient import TestClient
 
+from backend.app.routes.common import serialize_action_result
+
+
+class _LogStub:
+    id = 42
+    action_type = "investor_email_sent"
+    result_status = "ok"
+
 
 def test_console_html_exposes_operator_ui_hooks(client: TestClient) -> None:
     response = client.get("/")
@@ -61,3 +69,27 @@ def test_required_api_routes_work(client: TestClient) -> None:
     assert client.post(f"/api/threads/{thread_id}/pause").status_code == 200
     assert client.post(f"/api/threads/{thread_id}/resume").status_code == 200
     assert client.post(f"/api/threads/{thread_id}/set-mode", json={"mode": "manual"}).status_code == 200
+
+
+def test_serialize_action_result_cleans_nested_logs() -> None:
+    result = {
+        "status": "auto_replied",
+        "result": {
+            "status": "sent",
+            "logs": [_LogStub()],
+        },
+    }
+
+    assert serialize_action_result(result) == {
+        "status": "auto_replied",
+        "result": {
+            "status": "sent",
+            "logs": [
+                {
+                    "id": 42,
+                    "action_type": "investor_email_sent",
+                    "result_status": "ok",
+                }
+            ],
+        },
+    }

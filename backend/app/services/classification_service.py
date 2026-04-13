@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import re
 
 
 @dataclass
@@ -22,13 +23,12 @@ class ClassificationService:
         domain = email.lower().split("@")[-1]
         role_track = fallback_track
         if role_track == "unknown":
+            investor_signal = re.search(r"\b(invest|investment|investor|investing|fundraise|fundraising)\b", text)
             if (
                 domain.endswith(".vc")
                 or "capital" in domain
                 or "fund" in domain
-                or "investor" in text
-                or "investing" in text
-                or "fundraise" in text
+                or investor_signal
             ):
                 role_track = "investor"
             elif "clinic" in domain or "provider" in domain or "health" in domain:

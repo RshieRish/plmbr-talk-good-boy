@@ -4,6 +4,7 @@ from backend.app.config import get_settings
 from backend.app.models import Contact, ContactState, Thread
 from backend.app.services.action_log_service import ActionLogService
 from backend.app.services.email_history_search_service import EmailHistorySearchService
+from backend.app.services.founder_settings_service import founder_email_for_cc
 from backend.app.services.intro_ask_policy_service import IntroAskPolicyService
 from backend.app.tools.action_tools import ActionTools
 
@@ -33,13 +34,14 @@ class InvestorPolicyService:
             f"Hi {contact.full_name.split()[0]}, wanted to gently follow up on Inkbox. "
             "Happy to resend the deck or share updated metrics if helpful."
         )
+        founder_email = founder_email_for_cc(self.db)
         _message, send_log = ActionTools(self.db).send_email(
             contact,
             thread,
             subject="Following up on Inkbox",
             body=body,
             role_track="investor",
-            cc=[self.settings.founder_email],
+            cc=[founder_email],
             action_type="investor_email_sent",
         )
         policy_log = ActionLogService(self.db).log(
@@ -47,19 +49,20 @@ class InvestorPolicyService:
             contact_id=contact.id,
             cluster_id=thread.cluster_id,
             thread_id=thread.id,
-            payload={"reason": reason, "cadence": "light", "cc": [self.settings.founder_email]},
+            payload={"reason": reason, "cadence": "light", "cc": [founder_email]},
         )
         return {"status": "sent", "track": "investor", "logs": [search["log"], send_log, policy_log]}
 
     def send_custom_email(self, contact: Contact, thread: Thread, *, subject: str, body: str, action_type: str) -> dict:
         search = EmailHistorySearchService(self.db).search_before_send(contact, thread, action=action_type)
+        founder_email = founder_email_for_cc(self.db)
         _message, send_log = ActionTools(self.db).send_email(
             contact,
             thread,
             subject=subject,
             body=body,
             role_track="investor",
-            cc=[self.settings.founder_email],
+            cc=[founder_email],
             action_type=action_type,
         )
         return {"status": "sent", "track": "investor", "logs": [search["log"], send_log]}

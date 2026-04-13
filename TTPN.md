@@ -106,3 +106,24 @@
 - Ran safe blocked live-action guards: test email without a real recipient returned blocked, and test call without a phone number returned blocked.
 - Found and fixed mobile horizontal overflow in the operator console by wrapping long row/log strings and allowing panel headings/row titles to wrap.
 - Final verification after the UI fix: `pytest -q` passed 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 1 test; desktop and mobile browser checks rendered 7 panels with no console errors and no horizontal overflow; recent Uvicorn logs had no 4xx/5xx/error/traceback lines.
+
+## Operator Button Feedback Milestone
+
+- Investigated a report that frontend buttons were not working.
+- Safe browser reproduction showed the backend actions were firing successfully for Refresh, Pause, Resume, Manual mode, Save settings, and PLMBR Provider Replica import, but the UI did not show visible in-flight/success/failure feedback.
+- Added an operator status banner with `aria-live` feedback, disabled clicked buttons while requests are in flight, and surfaced API result statuses such as `paused`, `active`, `mode_updated`, and `ok`.
+- Added Playwright coverage that fails without visible button feedback and passes when Refresh displays `Refresh done.`
+- Verification: Playwright operator-console smoke passed 2 tests; a deeper safe-click browser script confirmed Refresh/Pause/Resume/Manual mode/PLMBR Import all returned 200 and displayed visible status feedback; `pytest -q` passed 25 tests with 2 FastAPI deprecation warnings.
+
+## Soldwithsweeney Investor Reply Fix Milestone
+
+- 2026-04-13 19:37 EDT: Investigated the soldwithsweeney investment email refresh path. The app had imported the inbound investment email and created a local outbound row, but Inkbox rejected the live send with a provider error.
+- Added regression coverage for retrying Gmail backfill auto-processing when the previous outbound row only represents a failed Inkbox provider attempt.
+- Added regression coverage for nested action-log serialization so `/internal/import-real-gmail-history` can return auto-processing results without FastAPI/Pydantic choking on ORM `ActionLog` objects.
+- Added a live-send guard so placeholder `.local` CC addresses stay in local audit history but are not sent to the Inkbox API.
+- Investor and intro-ask CC behavior now reads the operator settings email from the local `UserConfig` row when it is real, falling back to config defaults otherwise.
+- Updated the local operator settings founder CC email to `rishierish@plmbr.app`, matching the PLMBR recipient on the soldwithsweeney investment email.
+- Retried only the existing soldwithsweeney investment message. Gmail backfill skipped the duplicate import, auto-processed 1 message, and Inkbox accepted the real investor reply from `inkbox-investor@inkboxmail.com` to `soldwithsweeneyfordeployment@gmail.com` with CC `rishierish@plmbr.app`.
+- Inkbox returned `status=sent`, message id `4c56dde0-8ee7-4025-9c21-d1ca96991e38`, and thread id `e435ffb4-a2b1-4009-a92c-0819243fa86c`; the local outbound row is message id 21 and action log id 251.
+- A second duplicate-check run for that exact same message skipped the duplicate and auto-processed 0 messages; investor send-log count stayed unchanged at 2, so the successful retry does not trigger a second live email.
+- Latest verification at this milestone: `.venv/bin/pytest -q` passed 32 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 2 tests; `/health` returned OK from the restarted local server; `/api/action-logs` shows the soldwithsweeney investor send with `inkbox_live_sent=true`.

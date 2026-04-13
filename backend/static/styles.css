@@ -46,6 +46,11 @@ button.secondary {
   color: var(--ink);
 }
 
+button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
 .shell {
   width: min(1440px, 100%);
   margin: 0 auto;
@@ -166,6 +171,27 @@ h2 {
   margin-top: 10px;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 2.6rem;
+}
+
+.operator-status {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfa;
+  padding: 12px 14px;
+  font-weight: 800;
+}
+
+.operator-status[data-tone="working"] {
+  border-color: var(--gold);
+}
+
+.operator-status[data-tone="ok"] {
+  border-color: var(--mint);
+}
+
+.operator-status[data-tone="error"] {
+  border-color: var(--coral);
 }
 
 .workspace {

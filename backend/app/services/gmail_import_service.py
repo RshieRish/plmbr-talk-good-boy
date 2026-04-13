@@ -19,10 +19,16 @@ class GmailImportService:
     def import_history(self, messages: list[Any]) -> dict:
         return GmailBackfillWorkflow(self.db).import_history(messages)
 
-    def import_real_history(self, *, query: str = "in:anywhere newer_than:30d", max_results: int = 25) -> dict:
+    def import_real_history(
+        self,
+        *,
+        query: str = "in:anywhere newer_than:30d",
+        max_results: int = 25,
+        auto_process_inbound: bool = False,
+    ) -> dict:
         access_token = self._access_token()
         gmail_messages = self._fetch_messages(access_token, query=query, max_results=max_results)
-        result = self.import_messages_from_gmail_api(gmail_messages)
+        result = self.import_messages_from_gmail_api(gmail_messages, auto_process_inbound=auto_process_inbound)
         result["gmail_query"] = query
         result["gmail_fetched_messages"] = len(gmail_messages)
         return result
@@ -60,9 +66,9 @@ class GmailImportService:
             "to_self": recipient == sender,
         }
 
-    def import_messages_from_gmail_api(self, gmail_messages: list[dict[str, Any]]) -> dict:
+    def import_messages_from_gmail_api(self, gmail_messages: list[dict[str, Any]], *, auto_process_inbound: bool = False) -> dict:
         normalized = [self._normalize_gmail_message(message) for message in gmail_messages]
-        return self.import_history(normalized)
+        return GmailBackfillWorkflow(self.db).import_history(normalized, auto_process_inbound=auto_process_inbound)
 
     def _access_token(self) -> str:
         client_id = self.settings.gmail_agent_client_id or self.settings.google_client_id

@@ -171,6 +171,39 @@ def test_action_tools_sends_email_through_live_inkbox_identity(db_session: Sessi
     assert log.action_payload_json["inkbox_live_sent"] is True
 
 
+def test_action_tools_keeps_placeholder_cc_local_but_filters_it_from_live_inkbox(db_session: Session) -> None:
+    contact, thread = _sales_contact_thread(db_session)
+    db_session.add(
+        AgentIdentity(
+            name="Inkbox Sales Operator",
+            inkbox_identity_id="inkbox-sales-live",
+            mailbox_id="mailbox-live",
+            phone_number_id="phone-live",
+            email_address="inkbox-sales@inkboxmail.com",
+            phone_number="+15551234567",
+            role="sales",
+            active=True,
+        )
+    )
+    db_session.commit()
+    service = RecordingInkboxService()
+
+    message, log = ActionTools(db_session, inkbox_service=service, live_inkbox=True).send_email(
+        contact,
+        thread,
+        subject="PLMBR claim",
+        body="Claim your account.",
+        role_track="sales",
+        cc=["founder@inkbox.local"],
+    )
+
+    assert service.sent_emails[0]["cc"] == []
+    assert message.cc_json == ["founder@inkbox.local"]
+    assert log.action_payload_json["cc"] == ["founder@inkbox.local"]
+    assert log.action_payload_json["provider_cc"] == []
+    assert log.action_payload_json["inkbox_live_sent"] is True
+
+
 def test_action_tools_places_call_through_live_inkbox_identity(db_session: Session) -> None:
     contact, thread = _sales_contact_thread(db_session)
     db_session.add(

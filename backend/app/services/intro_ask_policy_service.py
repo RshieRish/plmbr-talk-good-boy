@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from backend.app.config import get_settings
 from backend.app.models import Contact, ContactState, Thread
 from backend.app.services.action_log_service import ActionLogService
+from backend.app.services.founder_settings_service import founder_email_for_cc
 from backend.app.tools.action_tools import ActionTools
 
 
@@ -38,13 +39,14 @@ class IntroAskPolicyService:
             "Totally understand the pass. If someone comes to mind who might be a better fit for Inkbox, "
             "I would be grateful for a quick intro."
         )
+        founder_email = founder_email_for_cc(self.db)
         _message, send_log = ActionTools(self.db).send_email(
             contact,
             thread,
             subject="One last Inkbox ask",
             body=body,
             role_track="investor",
-            cc=[self.settings.founder_email],
+            cc=[founder_email],
             action_type="intro_ask_email_sent",
         )
         state.intro_ask_sent = True
@@ -59,7 +61,7 @@ class IntroAskPolicyService:
                 contact_id=contact.id,
                 cluster_id=thread.cluster_id,
                 thread_id=thread.id,
-                payload={"cc": [self.settings.founder_email]},
+                payload={"cc": [founder_email]},
             )
         )
         return {"status": "intro_ask_sent", "track": "investor", "logs": logs}

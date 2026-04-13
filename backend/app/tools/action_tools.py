@@ -39,6 +39,7 @@ class ActionTools:
         live_result = None
         live_error = None
         sender_email = identity.email_address if identity else f"{role_track}@inkbox.local"
+        provider_cc = [email for email in cc if self._is_real_mailbox(email)]
         if self.live_inkbox and identity and self._is_real_mailbox(identity.email_address):
             try:
                 live_result = self.inkbox_service.send_email(
@@ -46,7 +47,7 @@ class ActionTools:
                     to=[contact.primary_email],
                     subject=subject,
                     body_text=body,
-                    cc=cc,
+                    cc=provider_cc,
                 )
             except Exception as exc:
                 live_error = str(exc)
@@ -80,6 +81,7 @@ class ActionTools:
                 "subject": subject,
                 "to": contact.primary_email,
                 "cc": cc,
+                "provider_cc": provider_cc,
                 "role_track": role_track,
                 "mailbox": sender_email,
                 "inkbox_live_requested": self.live_inkbox,

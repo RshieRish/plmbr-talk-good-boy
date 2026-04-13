@@ -56,6 +56,9 @@ def import_gmail_history(payload: GmailImportRequest, db: Session = Depends(get_
         }
         for state in result["states"]
     ]
+    clean["auto_process_results"] = [
+        serialize_action_result(item) for item in result.get("auto_process_results", [])
+    ]
     return clean
 
 
@@ -65,6 +68,7 @@ def import_real_gmail_history(payload: dict | None = None, db: Session = Depends
     result = GmailImportService(db).import_real_history(
         query=payload.get("query", "in:anywhere newer_than:30d"),
         max_results=int(payload.get("max_results", 25)),
+        auto_process_inbound=bool(payload.get("auto_process_inbound", False)),
     )
     clean = dict(result)
     clean["states"] = [
@@ -81,6 +85,9 @@ def import_real_gmail_history(payload: dict | None = None, db: Session = Depends
             "next_recommended_action": state.next_recommended_action,
         }
         for state in result["states"]
+    ]
+    clean["auto_process_results"] = [
+        serialize_action_result(item) for item in result.get("auto_process_results", [])
     ]
     return clean
 

@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from backend.app.models import Contact, ContactAlias, ConversationCluster, Message
+from backend.app.models import ActionLog, Contact, ContactAlias, ConversationCluster, Message, Thread, UserConfig
 from backend.app.services.contact_resolution_service import ContactResolutionService
 from backend.app.services.telegram_command_service import TelegramCommandService
 from backend.app.workflows.gmail_backfill import GmailBackfillWorkflow
@@ -43,6 +43,128 @@ def test_gmail_backfill_builds_contacts_aliases_clusters_state_and_logs(
     assert state.meeting_status == "mentioned"
     assert state.next_recommended_action == "one_time_intro_ask"
     assert result["action_log_count"] >= 2
+
+
+def test_gmail_backfill_auto_processes_new_investor_inbound_once(db_session: Session) -> None:
+    messages = [
+        {
+            "external_message_id": "gmail-investor-refresh-1",
+            "direction": "inbound",
+            "sender_email": "rish.personal@gmail.com",
+            "sender_name": "Rish Investor",
+            "subject": "Investor follow-up",
+            "body_text": "I am an investor checking back on the fundraise. Can you send the latest update?",
+            "sent_at": "2026-04-13T18:20:00",
+        }
+    ]
+
+    result = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+
+    assert result["imported_messages"] == 1
+    assert result["auto_processed"] == 1
+    outbound = db_session.query(Message).filter_by(direction="outbound").one()
+    assert outbound.provider_source == "inkbox"
+    assert outbound.sender_email == "investor@inkbox.local"
+    assert outbound.recipient_json == ["rish.personal@gmail.com"]
+    assert "founder@inkbox.local" in outbound.cc_json
+
+    duplicate = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+
+    assert duplicate["imported_messages"] == 0
+    assert duplicate["skipped_duplicates"] == 1
+    assert db_session.query(Message).filter_by(direction="outbound").count() == 1
+
+
+def test_gmail_backfill_auto_processes_existing_unreplied_inbound_once(db_session: Session) -> None:
+    messages = [
+        {
+            "external_message_id": "gmail-investor-existing-1",
+            "direction": "inbound",
+            "sender_email": "rish.personal@gmail.com",
+            "sender_name": "Rish Investor",
+            "subject": "Investor follow-up",
+            "body_text": "Investor here. Can you send the latest update?",
+            "sent_at": "2026-04-13T18:25:00",
+        }
+    ]
+
+    first_import = GmailBackfillWorkflow(db_session).import_history(messages)
+    replay = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+    replay_again = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+
+    assert first_import["imported_messages"] == 1
+    assert replay["imported_messages"] == 0
+    assert replay["skipped_duplicates"] == 1
+    assert replay["auto_processed"] == 1
+    assert replay_again["auto_processed"] == 0
+    assert db_session.query(Message).filter_by(direction="outbound").count() == 1
+
+
+def test_gmail_backfill_promotes_existing_unknown_investment_email_to_investor(db_session: Session) -> None:
+    messages = [
+        {
+            "external_message_id": "gmail-investment-existing-1",
+            "direction": "inbound",
+            "sender_email": "soldwithsweeneyfordeployment@gmail.com",
+            "sender_name": "Sold With Sweeney",
+            "subject": "Investment",
+            "body_text": "I want to invest a million dollars in your company",
+            "sent_at": "2026-04-13T18:30:00",
+        }
+    ]
+    GmailBackfillWorkflow(db_session).import_history(messages)
+    thread = db_session.query(Thread).one()
+    contact = db_session.query(Contact).one()
+    thread.role_track = "unknown"
+    contact.contact_type = "unknown"
+    db_session.add_all([thread, contact])
+    db_session.commit()
+
+    result = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+
+    db_session.refresh(thread)
+    db_session.refresh(contact)
+    outbound = db_session.query(Message).filter_by(direction="outbound").one()
+    assert result["auto_processed"] == 1
+    assert thread.role_track == "investor"
+    assert contact.contact_type == "investor"
+    assert outbound.sender_email == "investor@inkbox.local"
+    assert outbound.recipient_json == ["soldwithsweeneyfordeployment@gmail.com"]
+    assert "founder@inkbox.local" in outbound.cc_json
+
+
+def test_gmail_backfill_retries_investor_reply_after_failed_inkbox_send(db_session: Session) -> None:
+    messages = [
+        {
+            "external_message_id": "gmail-investment-provider-error-1",
+            "direction": "inbound",
+            "sender_email": "soldwithsweeneyfordeployment@gmail.com",
+            "sender_name": "Sold With Sweeney",
+            "subject": "Investment",
+            "body_text": "I want to invest a million dollars in your company",
+            "sent_at": "2026-04-13T18:30:00",
+        }
+    ]
+    first = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+    thread = db_session.query(Thread).one()
+    send_log = db_session.query(ActionLog).filter_by(action_type="investor_email_sent").one()
+    send_log.result_status = "provider_error"
+    send_log.action_payload_json = {
+        **send_log.action_payload_json,
+        "inkbox_live_requested": True,
+        "inkbox_live_sent": False,
+        "inkbox_live_error": "422 Unprocessable Entity",
+    }
+    db_session.add(send_log)
+    db_session.commit()
+
+    retry = GmailBackfillWorkflow(db_session).import_history(messages, auto_process_inbound=True)
+
+    assert first["auto_processed"] == 1
+    assert retry["imported_messages"] == 0
+    assert retry["skipped_duplicates"] == 1
+    assert retry["auto_processed"] == 1
+    assert db_session.query(Message).filter_by(thread_id=thread.id, direction="outbound").count() == 2
 
 
 def test_alias_resolution_links_alternate_email_to_same_cluster(db_session: Session) -> None:
@@ -123,6 +245,28 @@ def test_inbound_investor_email_auto_replies_from_inkbox_with_founder_cc(db_sess
     assert outbound.sender_email == "investor@inkbox.local"
     assert outbound.recipient_json == ["rish@northstar.vc"]
     assert "founder@inkbox.local" in outbound.cc_json
+
+
+def test_inbound_investor_email_uses_operator_settings_founder_cc(db_session: Session) -> None:
+    settings = db_session.query(UserConfig).one()
+    settings.email = "rishierish@plmbr.app"
+    db_session.add(settings)
+    db_session.commit()
+
+    result = InboundEmailWorkflow(db_session).process(
+        {
+            "external_message_id": "investor-inbound-settings-cc-1",
+            "sender_email": "rish@northstar.vc",
+            "sender_name": "Rish Investor",
+            "subject": "PLMBR investor note",
+            "body_text": "Can you send me the latest update?",
+            "external_thread_id": "investor-thread-settings-1",
+        }
+    )
+
+    assert result["status"] == "auto_replied"
+    outbound = db_session.query(Message).filter_by(direction="outbound").one()
+    assert outbound.cc_json == ["rishierish@plmbr.app"]
 
 
 def test_inbound_personal_email_with_investor_signal_uses_investor_track(db_session: Session) -> None:

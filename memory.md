@@ -101,3 +101,24 @@
 - Safe live-action guard checks blocked a test email without a real recipient and a test call without a phone number, so the verification pass did not send a new real email or place a new real call.
 - Fixed operator-console mobile overflow by wrapping long row/log text and allowing headings/titles to wrap.
 - Latest verification after the CSS fix: `pytest -q` passed 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 1 test; desktop and mobile browser checks rendered 7 panels, no console errors, and no horizontal overflow; recent Uvicorn logs showed no 4xx/5xx/error/traceback lines.
+
+## Operator Button Feedback
+
+- Button report investigation found the safe frontend buttons were sending requests and updating data, but there was no visible action feedback in the UI, which made them look dead during demo use.
+- The operator console now has `#operator-status` with `aria-live` feedback.
+- Button actions now disable the clicked button while the request is in flight and then render either a success/result status or an error message.
+- Safe browser verification confirmed Refresh, Pause, Resume, Manual mode, and PLMBR Provider Replica import all return 200 and display visible status messages. Real Follow up and Call buttons were not clicked during this verification to avoid sending live Inkbox outreach.
+- Latest tests after this fix: Playwright operator-console smoke passes 2 tests, and `pytest -q` passes 25 tests with 2 FastAPI deprecation warnings.
+
+## Soldwithsweeney Investor Reply Fix
+
+- 2026-04-13 19:37 EDT: The soldwithsweeney investment email was present locally, but its prior Inkbox reply attempt had `provider_error`, so a failed local outbound row was suppressing retries.
+- Gmail backfill auto-processing now retries after failed provider sends and still skips when a successful outbound reply exists.
+- `/internal/import-real-gmail-history` now serializes nested auto-process action logs before returning JSON.
+- Live Inkbox email sends now filter `.local` placeholder CC addresses out of the provider payload while keeping the original CC list in local audit history.
+- Investor follow-up and hard-pass intro-ask CC behavior now reads the saved operator email from `UserConfig` when it is a real email.
+- The local operator settings founder CC email was updated to `rishierish@plmbr.app`, matching the PLMBR recipient on the soldwithsweeney investment email.
+- Retried only the existing soldwithsweeney investment message. Gmail backfill skipped the duplicate import, auto-processed 1 message, and Inkbox accepted the real investor reply from `inkbox-investor@inkboxmail.com` to `soldwithsweeneyfordeployment@gmail.com` with CC `rishierish@plmbr.app`.
+- Inkbox returned `status=sent`, message id `4c56dde0-8ee7-4025-9c21-d1ca96991e38`, and thread id `e435ffb4-a2b1-4009-a92c-0819243fa86c`; the local outbound row is message id 21 and action log id 251.
+- A second duplicate-check run for that exact same message skipped the duplicate and auto-processed 0 messages; investor send-log count stayed unchanged at 2, so the successful retry does not trigger a second live email.
+- Latest verification for this milestone: `.venv/bin/pytest -q` passed 32 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 2 tests; `/health` returned OK from the restarted local server; `/api/action-logs` shows the soldwithsweeney investor send with `inkbox_live_sent=true`.

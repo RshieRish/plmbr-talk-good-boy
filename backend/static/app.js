@@ -9,6 +9,28 @@ const state = {
 
 const $ = (selector) => document.querySelector(selector);
 
+function setStatus(message, tone = "idle") {
+  const status = $("#operator-status");
+  if (!status) return;
+  status.textContent = message;
+  status.dataset.tone = tone;
+}
+
+async function runAction(button, label, action) {
+  button.disabled = true;
+  setStatus(`${label}...`, "working");
+  try {
+    const result = await action();
+    const detail = result?.status || result?.reason || "";
+    const tone = /blocked|failed|error/i.test(detail) ? "error" : "ok";
+    setStatus(detail ? `${label}: ${detail}.` : `${label} done.`, tone);
+  } catch (error) {
+    setStatus(`${label} failed: ${error.message}`, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json" },
@@ -124,7 +146,32 @@ function render() {
   }
 }
 
-async function refresh() {
+async function syncLatestEmail() {
+  return api("/internal/import-real-gmail-history", {
+    method: "POST",
+    body: JSON.stringify({ query: "in:anywhere newer_than:30d", max_results: 10, auto_process_inbound: true }),
+  });
+}
+
+function refreshStatus(syncResult) {
+  if (!syncResult) return null;
+  if (syncResult.status) return syncResult;
+  const imported = syncResult.imported_messages ?? syncResult.imported ?? 0;
+  const autoProcessed = syncResult.auto_processed || 0;
+  const duplicateCount = syncResult.skipped_duplicates || 0;
+  const emailWord = imported === 1 ? "email" : "emails";
+  return { status: `synced ${imported} ${emailWord}, replied ${autoProcessed}, skipped ${duplicateCount}` };
+}
+
+async function refresh(options = {}) {
+  let syncResult = null;
+  if (options.syncLatest) {
+    try {
+      syncResult = await syncLatestEmail();
+    } catch (error) {
+      syncResult = { status: "sync_failed", reason: error.message };
+    }
+  }
   const [contacts, threads, questions, logs, settings] = await Promise.all([
     api("/api/contacts"),
     api("/api/threads"),
@@ -134,59 +181,80 @@ async function refresh() {
   ]);
   Object.assign(state, { contacts, threads, questions, logs, settings });
   render();
+  return refreshStatus(syncResult);
 }
 
 document.addEventListener("click", async (event) => {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return;
-  if (target.id === "refresh") await refresh();
-  if (target.id === "replicate-plmbr") {
-    state.plmbrStatus = await api("/internal/plmbr/replicate-provider-outreach", {
-      method: "POST",
-      body: JSON.stringify({ limit: 50, include_claimed: true, include_unclaimed: true }),
+  const target = event.target instanceof HTMLElement ? event.target.closest("button") : null;
+  if (!target) return;
+  if (target.id === "refresh") {
+    await runAction(target, "Refresh", () => refresh({ syncLatest: true }));
+  } else if (target.id === "replicate-plmbr") {
+    await runAction(target, "Import PLMBR providers", async () => {
+      const result = await api("/internal/plmbr/replicate-provider-outreach", {
+        method: "POST",
+        body: JSON.stringify({ limit: 50, include_claimed: true, include_unclaimed: true }),
+      });
+      state.plmbrStatus = result;
+      await refresh();
+      return result;
     });
-    await refresh();
-  }
-  if (target.dataset.followup) {
-    await api(`/api/contacts/${target.dataset.followup}/send-followup`, { method: "POST" });
-    await refresh();
-  }
-  if (target.dataset.call) {
-    await api(`/api/contacts/${target.dataset.call}/place-call`, { method: "POST" });
-    await refresh();
-  }
-  if (target.dataset.pause) {
-    await api(`/api/threads/${target.dataset.pause}/pause`, { method: "POST" });
-    await refresh();
-  }
-  if (target.dataset.resume) {
-    await api(`/api/threads/${target.dataset.resume}/resume`, { method: "POST" });
-    await refresh();
-  }
-  if (target.dataset.mode) {
-    await api(`/api/threads/${target.dataset.mode}/set-mode`, {
-      method: "POST",
-      body: JSON.stringify({ mode: "manual" }),
+  } else if (target.dataset.followup) {
+    await runAction(target, "Follow up", async () => {
+      const result = await api(`/api/contacts/${target.dataset.followup}/send-followup`, { method: "POST" });
+      await refresh();
+      return result;
     });
-    await refresh();
+  } else if (target.dataset.call) {
+    await runAction(target, "Call", async () => {
+      const result = await api(`/api/contacts/${target.dataset.call}/place-call`, { method: "POST" });
+      await refresh();
+      return result;
+    });
+  } else if (target.dataset.pause) {
+    await runAction(target, "Pause", async () => {
+      const result = await api(`/api/threads/${target.dataset.pause}/pause`, { method: "POST" });
+      await refresh();
+      return result;
+    });
+  } else if (target.dataset.resume) {
+    await runAction(target, "Resume", async () => {
+      const result = await api(`/api/threads/${target.dataset.resume}/resume`, { method: "POST" });
+      await refresh();
+      return result;
+    });
+  } else if (target.dataset.mode) {
+    await runAction(target, "Manual mode", async () => {
+      const result = await api(`/api/threads/${target.dataset.mode}/set-mode`, {
+        method: "POST",
+        body: JSON.stringify({ mode: "manual" }),
+      });
+      await refresh();
+      return result;
+    });
   }
 });
 
 $("#settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
-  await api("/api/settings", {
-    method: "POST",
-    body: JSON.stringify({
-      email: form.email.value,
-      timezone: form.timezone.value,
-      quiet_hours_enabled: form.quiet_hours_enabled.checked,
-      emergency_stop_enabled: form.emergency_stop_enabled.checked,
-    }),
+  const button = form.querySelector("button[type='submit']");
+  await runAction(button, "Save settings", async () => {
+    const result = await api("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({
+        email: form.email.value,
+        timezone: form.timezone.value,
+        quiet_hours_enabled: form.quiet_hours_enabled.checked,
+        emergency_stop_enabled: form.emergency_stop_enabled.checked,
+      }),
+    });
+    await refresh();
+    return result;
   });
-  await refresh();
 });
 
 refresh().catch((error) => {
+  setStatus(`Initial sync failed: ${error.message}`, "error");
   $("#threads").appendChild(row(`<p class="empty">${error.message}</p>`));
 });

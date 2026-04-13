@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inkbox Operator</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="command-ribbon">
+        <div>
+          <p class="eyebrow">Inkbox Operator</p>
+          <h1>Keep the founder loop clean.</h1>
+          <p class="lede">Investor memory, sales motion, and founder decisions in one live queue.</p>
+        </div>
+        <img
+          class="ribbon-image"
+          src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=900&q=80"
+          alt="Focused workspace"
+        />
+        <div class="signal-stack">
+          <span>Investor CC locked</span>
+          <span>Hard-pass guard on</span>
+          <span>Gmail memory loaded</span>
+        </div>
+      </section>
+
+      <section class="status-grid" aria-label="Live system status">
+        <article class="metric">
+          <span class="metric-label">Contacts</span>
+          <strong id="metric-contacts">0</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Threads</span>
+          <strong id="metric-threads">0</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Founder asks</span>
+          <strong id="metric-questions">0</strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Recent logs</span>
+          <strong id="metric-logs">0</strong>
+        </article>
+      </section>
+
+      <section class="workspace">
+        <section class="panel wide" data-panel="threads">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Pipeline</p>
+              <h2>Threads</h2>
+            </div>
+            <button id="refresh">Refresh</button>
+          </div>
+          <div id="threads" class="list"></div>
+        </section>
+
+        <section class="panel" data-panel="contacts">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">People</p>
+              <h2>Contacts</h2>
+            </div>
+          </div>
+          <div id="contacts" class="list compact"></div>
+        </section>
+
+        <section class="panel" data-panel="stale-threads">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Cadence</p>
+              <h2>Stale Threads</h2>
+            </div>
+          </div>
+          <div id="stale-threads" class="list compact"></div>
+        </section>
+
+        <section class="panel" data-panel="plmbr">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">PLMBR</p>
+              <h2>Provider Replica</h2>
+            </div>
+            <button id="replicate-plmbr" class="secondary" type="button">Import PLMBR providers</button>
+          </div>
+          <div id="plmbr-status" class="list compact">
+            <article class="row">
+              <p class="empty">Ready to import the current provider outreach queue.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel" data-panel="pending-questions">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Founder</p>
+              <h2>Needs Me</h2>
+            </div>
+          </div>
+          <div id="pending-questions" class="list compact"></div>
+        </section>
+
+        <section class="panel" data-panel="action-logs">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Audit</p>
+              <h2>Action Logs</h2>
+            </div>
+          </div>
+          <div id="action-logs" class="list log-list"></div>
+        </section>
+
+        <section class="panel settings-panel" data-panel="settings">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Controls</p>
+              <h2>Settings</h2>
+            </div>
+          </div>
+          <form id="settings-form">
+            <label>
+              Founder email
+              <input name="email" type="email" />
+            </label>
+            <label>
+              Timezone
+              <input name="timezone" type="text" />
+            </label>
+            <label class="switch-row">
+              Quiet hours
+              <input name="quiet_hours_enabled" type="checkbox" />
+            </label>
+            <label class="switch-row">
+              Emergency stop
+              <input name="emergency_stop_enabled" type="checkbox" />
+            </label>
+            <button type="submit">Save settings</button>
+          </form>
+        </section>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

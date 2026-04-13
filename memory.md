@@ -1,0 +1,90 @@
+# Memory
+
+## Project Facts
+
+- Workspace: `/Users/rishabnandi/inkbox_hackathon`.
+- The repository currently has no `.git` directory.
+- `AGENTS.md` exists but was empty at first read.
+- Specs `2026-04-13-00-system-design.md`, `2026-04-13-01-frontend-prd.md`, and `2026-04-13-04-master-build-instruction.md` exist but were empty at first read.
+- Canonical requirements are in `docs/superpowers/specs/2026-04-13-02-backend-prd.md` and `docs/superpowers/specs/2026-04-13-03-ops-and-policies.md`.
+
+## Non-Negotiable Requirements
+
+- Include Gmail historical backfill.
+- Include two Inkbox identities: investor and sales.
+- Investor outbound email must CC founder.
+- Investor no-response follow-ups must run.
+- Investor hard-pass flow must suppress standard follow-ups and send exactly one graceful intro ask.
+- Include Telegram founder commands and blocked-question replies.
+- Include contact alias resolution, conversation clustering, search-before-send history context, no-response scheduling, action logging, quiet hours, emergency stop, and operator-console UI.
+
+## Implementation Direction
+
+- Plan file: `docs/superpowers/plans/2026-04-13-inkbox-operator-implementation.md`.
+- App shape: FastAPI backend with SQLAlchemy persistence and a static vanilla HTML/CSS/JS operator console served by FastAPI.
+- Local/test database: SQLite via SQLAlchemy. Production-compatible configuration: `DATABASE_URL`, intended for Neon Postgres.
+
+## Test Status
+
+- `.venv` exists with FastAPI, SQLAlchemy, Pydantic, pytest, httpx, and Uvicorn installed from `pyproject.toml`.
+- Acceptance tests currently fail at import time because the backend package has not been implemented yet. This is the intentional TDD red phase.
+
+## Implemented Surface
+
+- Backend now includes FastAPI app wiring, SQLAlchemy entities, route modules, workflow modules, policy services, Telegram command handling, and static operator-console files.
+- The seeded identities are `inkbox-investor` and `inkbox-sales`.
+- `.venv/bin/python -m pytest` passes: 9 tests passed with 2 FastAPI `on_event` deprecation warnings.
+- Browser smoke passes with `@playwright/test@1.40.0`: the operator console loads, renders six panels, exposes Refresh, and records no page console/page errors in the smoke spec.
+- FastAPI is running in detached `screen` session `inkbox_operator` at `http://127.0.0.1:8000`.
+- Final verification after docs: pytest 9 passed with the same 2 FastAPI deprecation warnings; Playwright smoke 1 passed; `/` and `/health` responded successfully from the detached server.
+
+## Live Provider Results
+
+- `.env` contains real Gmail agent OAuth credentials and Telegram bot credentials; do not print their values.
+- Real Gmail label listing succeeded via the Gmail connector before the app client was added.
+- Real app Gmail import succeeded: `POST /internal/import-real-gmail-history` with `in:anywhere newer_than:30d`, `max_results=5` fetched and imported 5 actual Gmail messages.
+- Real Telegram send succeeded: `POST /internal/send-real-telegram-test` returned `telegram_ok=true`, private chat, message id 5.
+- Real Gmail send succeeded: `POST /internal/send-real-gmail-test` sent a self-addressed Gmail smoke email, returned Gmail message/thread ids, and Gmail search found one matching message afterward.
+- After live-provider changes, `.venv/bin/python -m pytest` passes 13 tests with 2 FastAPI `on_event` deprecation warnings, and the Playwright smoke test passes.
+- `httpx` is now a runtime dependency because `backend/app/services/gmail_import_service.py` imports it for real Gmail OAuth/API calls.
+
+## Inkbox Live Provider State
+
+- The Telegram smoke message was received by the founder; no further Telegram investigation is needed right now.
+- Before live Inkbox provisioning, the account API returned no real identities, no mailboxes, and no phone numbers. The previous seeded `inkbox-sales` and `inkbox-investor` rows were local placeholders using `@inkbox.local`.
+- `InkboxService` now implements live identity, mailbox, phone-number, email-send, and place-call API calls.
+- `ActionTools` now attempts real Inkbox sends/calls when an active role identity has a real mailbox/phone number, and logs whether Inkbox actually accepted the action.
+- Internal live-smoke endpoints now exist under `/internal/inkbox/*` for status, provisioning core identities, sending a test email, and placing a test call.
+- Current test status after Inkbox live wiring: `.venv/bin/python -m pytest -q` passes 16 tests with the same 2 FastAPI deprecation warnings.
+- Live Inkbox provisioning succeeded for both required identities:
+  - Sales: `inkbox-sales`, mailbox `inkbox-sales@inkboxmail.com`, active toll-free phone number.
+  - Investor: `inkbox-investor`, mailbox `inkbox-investor@inkboxmail.com`, active toll-free phone number.
+- Real Inkbox email smoke succeeded from the sales mailbox to the configured Gmail profile address; Inkbox returned `status=sent`, and Gmail search found the message.
+- `/ws/inkbox/call-agent` now exists for text-mode Inkbox call smoke tests. It waits for a final caller transcript before speaking, then sends Inkbox's documented TTS chunk shape with `delta` plus a final `done: true` event.
+- Real Inkbox call smoke used a temporary Cloudflare tunnel for `client_websocket_url`; Inkbox accepted the call from the sales number to the founder-requested number. Call detail ended as `completed` with `hangup_reason=voicemail`, and Uvicorn logs confirm Inkbox opened the websocket.
+- The temporary Cloudflare tunnel was shut down after the call test.
+- Final verification after this milestone: `.venv/bin/python -m pytest -q` passes 17 tests; `/health` returns OK; `/internal/inkbox/status` returns the 2 linked identities, 2 mailboxes, and 2 active phone numbers; Playwright operator-console smoke passes.
+- On a follow-up founder request, placed another live Inkbox sales call to the founder-requested number. The call completed with `hangup_reason=local`, STT/TTS enabled, and the local app logs confirmed Inkbox connected to `/ws/inkbox/call-agent`. The temporary tunnel was shut down afterward.
+- A later no-audio report traced to the app sending outbound TTS as `text` instead of the documented `delta` chunk field. The call websocket also sent an immediate pickup greeting that could collide with the caller's first "Hello?"
+- The call websocket was patched to remove the pickup greeting, wait briefly after final caller transcript, stream a `delta` event followed by a `done: true` event, and reply with a short phrase.
+- Live verification call `355a3f79-0b25-4335-9dc4-e54649b4bccb` completed with STT/TTS enabled and transcript rows for both remote "Hello?" and local "I can hear you now. Inkbox text to speech is live." This indicates Inkbox accepted and persisted the agent-side TTS response after the fix.
+- Latest verification after the audio fix: `.venv/bin/python -m pytest -q` passes 20 tests with 2 FastAPI deprecation warnings; local `/health` and the temporary tunnel `/health` returned OK before the tunnel was shut down.
+
+## PLMBR Sales Flow Notes
+
+- Reference app: `/Users/rishabnandi/PLMBR-frontend`.
+- PLMBR unclaimed-provider flow sends a claim email with a `/provider/signup?claim=<provider_uuid>` link, then calls the provider and asks them to verify email/claim the account.
+- PLMBR claimed-provider flow does not ask to claim; it sends general booking/login/update help.
+- PLMBR currently uses Vapi for calls and Gmail/SES/Azure-style providers for email; this Inkbox app should replace those with Inkbox mail and Inkbox phone for the investor/sales agent flows.
+- The PLMBR DB URL was provided and used only as a process environment secret, not written to tracked files.
+- PLMBR DB read-only inspection identified the provider sales-agent source of truth:
+  - `companyinfo`: provider profiles, claimed flag, email/phone, business name.
+  - `users`: provider accounts linked by `provider_id`.
+  - `provider_outreach_jobs`: active outreach queue, claimed snapshot, provider email/phone snapshot, job summary, state.
+- Production source counts observed: 129,289 `companyinfo` rows, 32 `provider_outreach_jobs` rows, 269 claimed providers, and 129,020 unclaimed providers.
+- `PlmbrReplicationService` now imports PLMBR outreach rows into local `contacts`, `threads`, `contact_states`, and action logs.
+- `/internal/plmbr/replicate-provider-outreach` exists, and the operator console has a PLMBR Provider Replica panel with an import button.
+- Live local PLMBR import processed 32 outreach rows: 8 claimed and 24 unclaimed. The local operator DB now has 32 `plmbr_provider_replicated` action logs and 31 PLMBR-sourced threads.
+- Replicated unclaimed providers enter a sales claim-account flow: claim-link email plus queued Inkbox sales call. Replicated claimed providers enter a general sales-update flow without a claim ask.
+- Inbound investor email now auto-replies through the investor track and CCs the founder. Personal-domain emails can be routed as investor when the text contains investor signals such as "investor," "investing," or "fundraise."
+- `.gitignore` now excludes `.env`, `.venv`, local DB files, test output, dependency folders, and caches before GitHub publishing.

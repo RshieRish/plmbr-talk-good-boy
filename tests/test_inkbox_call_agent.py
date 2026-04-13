@@ -39,3 +39,14 @@ def test_inkbox_call_agent_replies_to_transcript_without_hanging_up(client: Test
     assert message["event"] == "text"
     assert "hear you" in message["delta"]
     assert "ending" not in message["delta"].lower()
+
+
+def test_inkbox_call_agent_can_use_plmbr_claim_script(client: TestClient) -> None:
+    with client.websocket_connect("/ws/inkbox/call-agent?script=plmbr_claim") as websocket:
+        websocket.send_json({"event": "start", "call_control_id": "call-control-test"})
+        websocket.send_json({"event": "transcript", "text": "Hello?", "is_final": True, "turn_id": "turn_02"})
+        message = websocket.receive_json()
+
+    assert message["event"] == "text"
+    assert "PLMBR" in message["delta"]
+    assert "claim your provider account" in message["delta"]

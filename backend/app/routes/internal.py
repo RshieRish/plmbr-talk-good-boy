@@ -1,5 +1,5 @@
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from backend.app.config import get_settings
@@ -9,6 +9,7 @@ from backend.app.routes.common import serialize_action_result
 from backend.app.schemas import CallWebhookRequest, FounderCommandRequest, GmailImportRequest, TelegramWebhookRequest
 from backend.app.services.gmail_import_service import GmailImportService
 from backend.app.services.inkbox_service import InkboxService
+from backend.app.services.plmbr_demo_call_service import PlmbrDemoCallService
 from backend.app.services.plmbr_replication_service import PlmbrReplicationService
 from backend.app.services.telegram_service import TelegramService
 from backend.app.services.action_log_service import ActionLogService
@@ -255,6 +256,18 @@ def replicate_plmbr_provider_outreach(payload: dict | None = None, db: Session =
     )
 
 
+@router.post("/plmbr/real-demo-call")
+def real_plmbr_demo_call(request: Request, payload: dict | None = None, db: Session = Depends(get_db)) -> dict:
+    payload = payload or {}
+    return PlmbrDemoCallService(db).run(
+        provider_email=payload.get("provider_email", "rishabnandi@gmail.com"),
+        provider_phone=payload.get("provider_phone", "9788720080"),
+        provider_uuid=payload.get("provider_uuid"),
+        business_name=payload.get("business_name", "Rishab Nandi Plumbing"),
+        client_websocket_url=payload.get("client_websocket_url") or _plmbr_demo_websocket_url(request),
+    )
+
+
 @router.post("/process-no-response/{task_id}")
 def process_one_no_response(task_id: int, db: Session = Depends(get_db)) -> dict:
     task = db.get(NoResponseTask, task_id)
@@ -263,6 +276,14 @@ def process_one_no_response(task_id: int, db: Session = Depends(get_db)) -> dict
     from backend.app.services.no_response_service import NoResponseService
 
     return serialize_action_result(NoResponseService(db).process_task(task))
+
+
+def _plmbr_demo_websocket_url(request: Request) -> str | None:
+    scheme = request.headers.get("x-forwarded-proto") or request.url.scheme
+    host = request.headers.get("host")
+    if scheme != "https" or not host:
+        return None
+    return f"wss://{host}/ws/inkbox/call-agent?script=plmbr_claim"
 
 
 def _ensure_inkbox_identity(

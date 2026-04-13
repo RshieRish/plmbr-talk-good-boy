@@ -127,3 +127,20 @@
 - Inkbox returned `status=sent`, message id `4c56dde0-8ee7-4025-9c21-d1ca96991e38`, and thread id `e435ffb4-a2b1-4009-a92c-0819243fa86c`; the local outbound row is message id 21 and action log id 251.
 - A second duplicate-check run for that exact same message skipped the duplicate and auto-processed 0 messages; investor send-log count stayed unchanged at 2, so the successful retry does not trigger a second live email.
 - Latest verification at this milestone: `.venv/bin/pytest -q` passed 32 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 2 tests; `/health` returned OK from the restarted local server; `/api/action-logs` shows the soldwithsweeney investor send with `inkbox_live_sent=true`.
+
+## Real PLMBR Demo Call Button Milestone
+
+- 2026-04-13 19:49 EDT: Added a real PLMBR provider demo flow behind a UI button labeled `Demo Call`. Despite the label, the backend route is intentionally a live-action flow, not a smoke test.
+- Added `PlmbrDemoCallService`, which upserts `rishabnandi@gmail.com` as an unclaimed PLMBR provider, places the Inkbox sales call first, and only sends the claim-link email if the Inkbox call provider reports `inkbox_live_placed=true`.
+- The demo flow uses the sales Inkbox identity, sends to `rishabnandi@gmail.com`, defaults the provider phone to the previously confirmed `9788720080`, and creates a PLMBR-style claim link at `https://www.plmbr.app/provider/signup?claim=<provider_uuid>`.
+- The flow sends a live Telegram confirmation after the call/email decision, so Telegram is verified as part of the same provider flow instead of through a standalone smoke endpoint.
+- Added a PLMBR-specific Inkbox call-agent script at `/ws/inkbox/call-agent?script=plmbr_claim` so the call talks about claiming the PLMBR provider account.
+- Added operator-console support for the `Demo Call` button and visible result feedback, with Playwright intercept coverage so automated tests can click it without placing a live call.
+- Ran the real provider flow once with a temporary Cloudflare tunnel and client websocket URL. Inkbox accepted a real outbound sales call from `+18777430210` to `+19788720080` with call id `37189e7d-050e-43fa-866e-8fecae437248`.
+- The claim email was sent only after the call was accepted. Inkbox accepted the email from `inkbox-sales@inkboxmail.com` to `rishabnandi@gmail.com`, subject `Claim your PLMBR provider account`, with message id `5a3e6955-dc30-4681-bdc9-4f4e251b3db8`.
+- The claim link sent in the email was `https://www.plmbr.app/provider/signup?claim=a05ce655-9923-51c2-bdc6-35d77ba73ccc`.
+- The same flow sent a live Telegram confirmation; Telegram returned `ok=true` with private message id 7.
+- Inkbox call-detail verification returned `status=completed`, `hangup_reason=voicemail`, `use_inkbox_tts=true`, and `use_inkbox_stt=true`; transcript rows were empty because the call hit voicemail.
+- Inkbox mail-detail verification returned HTTP 200 and `status=sent` for the claim email. Gmail API search on the connected Gmail account did not find that exact claim email, which likely means the connected mailbox is not the `rishabnandi@gmail.com` inbox or delivery/indexing had not landed there yet.
+- Added tunnel-aware websocket inference for the `Demo Call` route when the app is opened over HTTPS, and started a detached `screen` tunnel at `https://palestinian-musician-postings-glass.trycloudflare.com` so the UI button can run the real call-agent script.
+- Verification at this milestone: `.venv/bin/pytest -q` passed 35 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passed 2 tests; local `/health` and tunnel `/health` returned OK.

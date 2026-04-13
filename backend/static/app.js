@@ -123,6 +123,8 @@ function render() {
         <span class="tag sales">${result.imported || 0} imported</span>
       </div>
       <span>${result.claimed || 0} claimed / ${result.unclaimed || 0} unclaimed</span>
+      ${result.email_sent !== undefined ? `<p>Real call accepted: ${result.call?.inkbox_live_placed ? "yes" : "no"} / email sent: ${result.email_sent ? "yes" : "no"}</p>` : ""}
+      ${result.claim_link ? `<p><a href="${result.claim_link}" target="_blank" rel="noreferrer">Claim link</a></p>` : ""}
       ${result.reason ? `<p>${result.reason}</p>` : ""}
     `)
   );
@@ -194,6 +196,20 @@ document.addEventListener("click", async (event) => {
       const result = await api("/internal/plmbr/replicate-provider-outreach", {
         method: "POST",
         body: JSON.stringify({ limit: 50, include_claimed: true, include_unclaimed: true }),
+      });
+      state.plmbrStatus = result;
+      await refresh();
+      return result;
+    });
+  } else if (target.id === "real-demo-call") {
+    await runAction(target, "Demo Call", async () => {
+      const result = await api("/internal/plmbr/real-demo-call", {
+        method: "POST",
+        body: JSON.stringify({
+          provider_email: "rishabnandi@gmail.com",
+          provider_phone: "9788720080",
+          business_name: "Rishab Nandi Plumbing",
+        }),
       });
       state.plmbrStatus = result;
       await refresh();

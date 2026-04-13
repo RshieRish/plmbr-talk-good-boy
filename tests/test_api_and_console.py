@@ -23,6 +23,8 @@ def test_console_html_exposes_operator_ui_hooks(client: TestClient) -> None:
     assert "data-panel=\"stale-threads\"" in html
     assert "data-panel=\"plmbr\"" in html
     assert "id=\"replicate-plmbr\"" in html
+    assert "id=\"real-demo-call\"" in html
+    assert "Demo Call" in html
 
 
 def test_required_api_routes_work(client: TestClient) -> None:
@@ -69,6 +71,10 @@ def test_required_api_routes_work(client: TestClient) -> None:
     assert client.post(f"/api/threads/{thread_id}/pause").status_code == 200
     assert client.post(f"/api/threads/{thread_id}/resume").status_code == 200
     assert client.post(f"/api/threads/{thread_id}/set-mode", json={"mode": "manual"}).status_code == 200
+
+    demo_response = client.post("/internal/plmbr/real-demo-call", json={"provider_phone": "9788720080"})
+    assert demo_response.status_code == 200
+    assert demo_response.json()["status"] == "call_not_accepted"
 
 
 def test_serialize_action_result_cleans_nested_logs() -> None:

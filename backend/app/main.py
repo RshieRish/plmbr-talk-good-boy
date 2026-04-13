@@ -56,6 +56,7 @@ async def inkbox_call_agent(websocket: WebSocket) -> None:
             (b"X-Use-Inkbox-Speech-To-Text", b"true"),
         ]
     )
+    script = websocket.query_params.get("script")
     reply_count = 0
     try:
         while True:
@@ -68,7 +69,7 @@ async def inkbox_call_agent(websocket: WebSocket) -> None:
                 await asyncio.sleep(INKBOX_TTS_REPLY_DELAY_SECONDS)
                 await _inkbox_send_text(
                     websocket,
-                    "I can hear you now. Inkbox text to speech is live.",
+                    _inkbox_reply_text(script),
                     _inkbox_reply_turn_id(event, reply_count),
                 )
                 if "bye" in transcript_text.lower() or "hang up" in transcript_text.lower():
@@ -81,6 +82,12 @@ async def inkbox_call_agent(websocket: WebSocket) -> None:
 
 def _inkbox_event_type(event: dict) -> str:
     return str(event.get("event") or event.get("type") or "").lower()
+
+
+def _inkbox_reply_text(script: str | None) -> str:
+    if script == "plmbr_claim":
+        return "Hi, this is PLMBR. I am calling to help you claim your provider account."
+    return "I can hear you now. Inkbox text to speech is live."
 
 
 async def _inkbox_send_text(websocket: WebSocket, text: str, turn_id: str) -> None:

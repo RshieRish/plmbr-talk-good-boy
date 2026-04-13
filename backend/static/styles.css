@@ -46,6 +46,11 @@ button.secondary {
   color: var(--ink);
 }
 
+button.danger {
+  border-color: var(--coral);
+  background: var(--coral);
+}
+
 button:disabled {
   cursor: wait;
   opacity: 0.62;

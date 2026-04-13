@@ -88,3 +88,5 @@
 - Replicated unclaimed providers enter a sales claim-account flow: claim-link email plus queued Inkbox sales call. Replicated claimed providers enter a general sales-update flow without a claim ask.
 - Inbound investor email now auto-replies through the investor track and CCs the founder. Personal-domain emails can be routed as investor when the text contains investor signals such as "investor," "investing," or "fundraise."
 - `.gitignore` now excludes `.env`, `.venv`, local DB files, test output, dependency folders, and caches before GitHub publishing.
+- Latest verification before publish: `.venv/bin/python -m pytest -q` passes 25 tests with 2 FastAPI deprecation warnings; Playwright operator-console smoke passes; `/health` returns OK; `/internal/inkbox/status` returns 2 identities, 2 mailboxes, and 2 phone numbers; a tracked-file secret scan found no PLMBR DB URL or provider credential values.
+- GitHub publishing was initialized on local `main` and pushed to `https://github.com/RshieRish/plmbr-talk-good-boy.git`.
